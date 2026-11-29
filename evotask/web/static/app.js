@@ -391,8 +391,12 @@ async function route() {
       if (showCurrentAttempt(run)) return;
       state.run = run; state.events = events; detailPage(); connectRun(run.id, generation);
     } else if (state.route === 'knowledge') {
-      const docs = await api('/api/knowledge'); if (generation !== state.generation) return;
-      state.docs = docs; await refreshWorkspace(); knowledgePage();
+      const docs = await api('/api/knowledge');
+      if (generation !== state.generation) return;
+      await refreshWorkspace();
+      if (generation !== state.generation) return;
+      state.docs = docs;
+      knowledgePage();
     } else if (state.route === 'chat') {
       await refreshWorkspace();
       if (generation !== state.generation) return;
@@ -526,11 +530,18 @@ document.addEventListener('click', async event => {
       code: '实现一个只使用 Python 标准库的 count_words(text) 函数，并在 Docker 中运行测试，覆盖空文本、标点与中英文混合输入，交付代码和 README.md。',
       review: '基于知识库资料生成一份文本相似度方法比较报告，核验引用与边界条件，交付前等待我的人工确认。',
     };
+    if (button.dataset.template === 'review') {
+      state.review = true;
+      $('#review-toggle').checked = true;
+    }
     if (state.mode === 'demo') {
       if (button.dataset.template === 'code') { openModal('使用真实模型构建代码', `<p class="subtext">代码场景需要真实模型 API 与 Docker。切换后会填入示例目标，由你点击启动任务。</p><div class="modal-actions"><button class="btn secondary" data-action="close-modal">留在演示</button><button class="btn primary" data-action="switch-live-code">切换并填入目标</button></div>`); return; }
-      state.review = button.dataset.template === 'review'; $('#review-toggle').checked = state.review;
       toast('已选择文本研究演示。点击「启动协作演示」开始。');
-    } else { state.goal = templates[button.dataset.template]; $('#goal').value = state.goal; if (button.dataset.template === 'review') { state.review = true; $('#review-toggle').checked = true; } $('#goal').focus(); }
+    } else {
+      state.goal = templates[button.dataset.template];
+      $('#goal').value = state.goal;
+      $('#goal').focus();
+    }
     return;
   }
   if (action === 'switch-live-code') { closeModal(); state.goal = '实现 Python count_words(text) 函数，在 Docker 中运行独立测试，覆盖空输入、标点和重复单词，交付代码与 README.md。'; $('#mode-select').value = 'live'; $('#mode-select').dispatchEvent(new Event('change', { bubbles: true })); return; }
@@ -677,7 +688,11 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && state.initialized) { event.preventDefault(); commandPalette(); }
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     const form = document.activeElement?.closest('form') || $('#task-form');
-    if (form && (!modal.open || modal.contains(form))) { event.preventDefault(); form.requestSubmit(); }
+    if (form && (!modal.open || modal.contains(form))) {
+      event.preventDefault();
+      const submitter = $('button[type="submit"]:not([name="reply"]):enabled', form);
+      if (submitter) form.requestSubmit(submitter);
+    }
   }
   if (event.key === 'Enter' && event.target.matches('[data-run]')) event.target.click();
   if (modal.open && $('#command-input')) {
